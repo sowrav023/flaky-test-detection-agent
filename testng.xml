@@ -1,0 +1,21 @@
+
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="Flaky Test Detection Suite"
+       verbose="1"
+       parallel="false">
+
+    <listeners>
+        <listener class-name=
+            "com.flakyagent.listener.TestExecutionListener"/>
+    </listeners>
+
+    <test name="Selenium Reliability Tests">
+
+        <classes>
+            <class name="tests.HomePageTest"/>
+        </classes>
+
+    </test>
+
+</suite>

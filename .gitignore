@@ -1,0 +1,39 @@
+﻿# Maven build files
+target/
+
+# Java compiled files
+*.class
+
+# Logs and crash reports
+*.log
+hs_err_pid*
+
+# IDE files
+.classpath
+.project
+.settings/
+.idea/
+.vscode/
+
+# Local database and SQLite files
+*.db
+*.sqlite
+*.sqlite3
+*.sqbpro
+
+# Local machine-specific configuration
+FULL_DATABASE_PATH
+
+# Generated reports
+reports/*.html
+reports/*.csv
+reports/*.pdf
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
