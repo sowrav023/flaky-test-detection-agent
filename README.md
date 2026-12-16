@@ -243,28 +243,30 @@ Run the test suite:
 ```bash
 mvn clean test
 ```
+## Architecture
 
-##Architecture
-
-
+```mermaid
 flowchart TD
     A["Selenium + TestNG Test Execution"] --> B["TestExecutionListener"]
     B --> C["TestResultRepository"]
     C --> D[("SQLite Test History")]
     D --> E["TestHistoryRepository"]
+
     E --> F["Flakiness Calculator"]
     E --> G["Failure Pattern Analyzer"]
     G --> H["Risk Score Calculator"]
     H --> I["Risk Trend Analyzer"]
     I --> J["Test Recommendation Engine"]
+
     E --> K["Test Health Metrics"]
     K --> L["Dashboard Generator"]
     J --> M["Flaky Test Detector"]
+
     L --> N["HTML Dashboard"]
     L --> O["Execution Trend Charts"]
     K --> P["CSV Report Generator"]
     K --> Q["PDF Report Generator"]
-
+```
 
 ## Future Enhancements
 
