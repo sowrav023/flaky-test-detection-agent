@@ -1,10 +1,13 @@
+
 package com.flakyagent.flaky_test_detection_agents;
 
 import com.flakyagent.flaky_test_detection_agents.ConfigReader;
+
 import io.github.bonigarcia.wdm.WebDriverManager;
 
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.edge.EdgeDriver;
 
@@ -21,32 +24,54 @@ public class DriverFactory {
 
         WebDriver driver;
 
-        switch (browser) {
+        switch (browser.toLowerCase()) {
 
             case "chrome":
+
                 WebDriverManager.chromedriver().setup();
-                driver = new ChromeDriver();
+
+                ChromeOptions options = new ChromeOptions();
+
+                if (System.getenv("CI") != null) {
+
+                    options.addArguments("--headless=new");
+                    options.addArguments("--no-sandbox");
+                    options.addArguments("--disable-dev-shm-usage");
+                    options.addArguments("--window-size=1920,1080");
+                }
+
+                driver = new ChromeDriver(options);
+
                 break;
 
             case "firefox":
+
                 WebDriverManager.firefoxdriver().setup();
+
                 driver = new FirefoxDriver();
+
                 break;
 
             case "edge":
+
                 WebDriverManager.edgedriver().setup();
+
                 driver = new EdgeDriver();
+
                 break;
 
             default:
+
                 throw new IllegalArgumentException(
-                    "Unsupported browser: " + browser
+                        "Unsupported browser: " + browser
                 );
         }
 
         DRIVER.set(driver);
 
-        driver.manage().window().maximize();
+        if (System.getenv("CI") == null) {
+            driver.manage().window().maximize();
+        }
 
         driver.manage().timeouts()
                 .implicitlyWait(Duration.ZERO);
@@ -58,6 +83,7 @@ public class DriverFactory {
     }
 
     public static WebDriver getDriver() {
+
         return DRIVER.get();
     }
 
@@ -66,10 +92,13 @@ public class DriverFactory {
         WebDriver driver = DRIVER.get();
 
         try {
+
             if (driver != null) {
                 driver.quit();
             }
+
         } finally {
+
             DRIVER.remove();
         }
     }
