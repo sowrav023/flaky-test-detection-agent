@@ -3,12 +3,15 @@ name: Flaky Test Detection Agent CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
 
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -17,10 +20,10 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -32,15 +35,30 @@ jobs:
           mvn -version
 
       - name: Compile Project
-        run: mvn clean compile
+        run: mvn --batch-mode clean compile
 
       - name: Run Automated Tests
-        run: mvn test
+        run: mvn --batch-mode test
 
-      - name: Upload TestNG Reports
+      - name: Prepare Test Reports
         if: always()
-        uses: actions/upload-artifact@v4
+        run: |
+          mkdir -p ci-artifacts/testng-reports
+          mkdir -p ci-artifacts/database
+
+          if [ -d target/surefire-reports ]; then
+            cp -R target/surefire-reports/. ci-artifacts/testng-reports/
+          fi
+
+          if [ -f reports/test-history.db ]; then
+            cp reports/test-history.db ci-artifacts/database/
+          fi
+
+      - name: Upload Test Execution Reports
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
-          name: testng-reports
-          path: target/surefire-reports/
+          name: flaky-agent-test-reports
+          path: ci-artifacts/
           if-no-files-found: warn
+          retention-days: 14
