@@ -1,3 +1,4 @@
+
 package com.flakyagent.flaky_test_detection_agents;
 
 import java.time.Instant;
@@ -13,6 +14,7 @@ public class TestExecution {
     private String screenshotPath;
     private String executionTime;
 
+    // Original constructor: preserves existing code
     public TestExecution(
             String testName,
             String browser,
@@ -22,6 +24,29 @@ public class TestExecution {
             String errorMessage,
             String screenshotPath) {
 
+        this(
+                testName,
+                browser,
+                status,
+                duration,
+                exceptionClass,
+                errorMessage,
+                screenshotPath,
+                Instant.now().toString()
+        );
+    }
+
+    // New constructor: supports historical timestamps
+    public TestExecution(
+            String testName,
+            String browser,
+            String status,
+            long duration,
+            String exceptionClass,
+            String errorMessage,
+            String screenshotPath,
+            String executionTime) {
+
         this.testName = testName;
         this.browser = browser;
         this.status = status;
@@ -29,7 +54,7 @@ public class TestExecution {
         this.exceptionClass = exceptionClass;
         this.errorMessage = errorMessage;
         this.screenshotPath = screenshotPath;
-        this.executionTime = Instant.now().toString();
+        this.executionTime = executionTime;
     }
 
     public String getTestName() {

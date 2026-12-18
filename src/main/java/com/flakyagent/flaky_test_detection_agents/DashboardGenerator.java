@@ -5,18 +5,51 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 public class DashboardGenerator {
 
+	private final TestHistoryRepository repository;
+	private final FailureAnalysisService failureAnalysisService;
+	private final Path dashboardPath;
+	
+	public DashboardGenerator() {
+	    this(
+	        new TestHistoryRepository(),
+	        Path.of("reports", "test-health-dashboard.html")
+	    );
+	}
+
+	public DashboardGenerator(
+	        TestHistoryRepository repository,
+	        Path dashboardPath) {
+
+	    if (repository == null || dashboardPath == null) {
+	        throw new IllegalArgumentException(
+	            "Repository and dashboard path cannot be null"
+	        );
+	    }
+
+	    this.repository = repository;
+	    this.dashboardPath = dashboardPath;
+
+	    this.failureAnalysisService =
+	        new FailureAnalysisService(
+	            repository,
+	            new FailureClassifier()
+	        );
+	}
+
 	public void generateDashboard(TestHealthMetrics metrics) throws IOException {
 
-		TestHistoryRepository repository = new TestHistoryRepository();
-
 		var browserMetrics = repository.getBrowserHealthMetrics();
+
 		var dailyMetrics = repository.getDailyExecutionMetrics();
 
-		Path dashboardPath = Path.of("reports", "test-health-dashboard.html");
-
+		var failureResults =
+		        failureAnalysisService.analyzeFailures();
+		
 		Files.createDirectories(dashboardPath.getParent());
 
 		String html = """
@@ -219,6 +252,60 @@ public class DashboardGenerator {
 				    <p>Daily pass rate excluding skipped executions.</p>
 				    <canvas id="passRateChart"></canvas>
 				</div>
+				
+				
+				
+<!-- Failure Analysis Section -->
+<div class="section">
+
+    <h2>Failure Analysis</h2>
+
+    <div class="dashboard">
+
+        <div class="card">
+            <h3>Total Analyzed Failures</h3>
+            <div class="value red">{{analyzedFailures}}</div>
+        </div>
+
+        <div class="card">
+            <h3>Failure Categories</h3>
+            <div class="value orange">{{failureCategories}}</div>
+        </div>
+
+    </div>
+
+    <h3>Failure Category Distribution</h3>
+
+<div id="failureChartEmptyState"
+     style="display:none; text-align:center; padding:40px; color:#64748b;">
+    No failure data available yet.
+</div>
+
+<canvas id="failureCategoryChart"></canvas>
+    <h3>Failure Details</h3>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Test Name</th>
+                    <th>Browser</th>
+                    <th>Exception</th>
+                    <th>Error Message</th>
+                    <th>Category</th>
+                    <th>Explanation</th>
+                    <th>Recommendation</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {{failureRows}}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
 
 				<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 				<script>
@@ -292,6 +379,56 @@ public class DashboardGenerator {
 				            }
 				        }
 				    });
+				    // Failure Category Distribution Chart
+// Failure Category Distribution Chart
+const failureCategoryLabels = [{{failureCategoryLabels}}];
+const failureCategoryCounts = [{{failureCategoryCounts}}];
+
+const failureChartCanvas =
+    document.getElementById('failureCategoryChart');
+
+const failureChartEmptyState =
+    document.getElementById('failureChartEmptyState');
+
+if (failureCategoryCounts.length === 0) {
+
+    failureChartCanvas.style.display = 'none';
+    failureChartEmptyState.style.display = 'block';
+
+} else {
+
+    failureChartCanvas.style.display = 'block';
+    failureChartEmptyState.style.display = 'none';
+
+    new Chart(failureChartCanvas, {
+        type: 'doughnut',
+        data: {
+            labels: failureCategoryLabels,
+            datasets: [{
+                label: 'Failure Categories',
+                data: failureCategoryCounts,
+                backgroundColor: [
+                    '#ef4444',
+                    '#f97316',
+                    '#eab308',
+                    '#3b82f6',
+                    '#8b5cf6',
+                    '#14b8a6',
+                    '#64748b'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+}
 				</script>
 
 				<!-- Generated Reports Section -->
@@ -365,6 +502,107 @@ public class DashboardGenerator {
 
 		// IMPORTANT: Keep this OUTSIDE the for loop.
 		html = html.replace("{{browserRows}}", browserRows.toString());
+		
+
+		// Generate failure analysis table rows
+		StringBuilder failureRows = new StringBuilder();
+
+		for (FailureAnalysisResult failure : failureResults) {
+
+		    failureRows.append("<tr>");
+
+		    failureRows.append("<td>")
+		            .append(escapeHtml(failure.testName()))
+		            .append("</td>");
+
+		    failureRows.append("<td>")
+		            .append(escapeHtml(failure.browser()))
+		            .append("</td>");
+
+		    failureRows.append("<td>")
+		            .append(escapeHtml(failure.exceptionClass()))
+		            .append("</td>");
+
+		    failureRows.append("<td>")
+	        .append(escapeHtml(failure.errorMessage()))
+	        .append("</td>");
+		    
+		    failureRows.append("<td>")
+		            .append(escapeHtml(failure.category().name()))
+		            .append("</td>");
+
+		    failureRows.append("<td>")
+		            .append(escapeHtml(failure.explanation()))
+		            .append("</td>");
+
+		    failureRows.append("<td>")
+		            .append(escapeHtml(failure.recommendation()))
+		            .append("</td>");
+
+		    failureRows.append("</tr>");
+		}
+
+		if (failureResults.isEmpty()) {
+		    failureRows.append("""
+		            <tr>
+		                <td colspan="7">
+		                    No historical failures found.
+		                </td>
+		            </tr>
+		            """);
+		}
+
+		html = html.replace("{{failureRows}}", failureRows.toString());
+
+		html = html.replace(
+		        "{{analyzedFailures}}",
+		        String.valueOf(failureResults.size())
+		);
+
+		long categoryCount = failureResults.stream()
+		        .map(FailureAnalysisResult::category)
+		        .distinct()
+		        .count();
+
+		html = html.replace(
+		        "{{failureCategories}}",
+		        String.valueOf(categoryCount)
+		);
+		// Generate failure category distribution data
+		Map<FailureClassifier.FailureCategory, Long> categoryCounts =
+		        new LinkedHashMap<>();
+
+		for (FailureAnalysisResult failure : failureResults) {
+		    categoryCounts.merge(failure.category(), 1L, Long::sum);
+		}
+
+		StringBuilder categoryLabels = new StringBuilder();
+		StringBuilder categoryValues = new StringBuilder();
+
+		for (var entry : categoryCounts.entrySet()) {
+
+		    if (categoryLabels.length() > 0) {
+		        categoryLabels.append(",");
+		        categoryValues.append(",");
+		    }
+
+		    categoryLabels.append("'")
+		            .append(entry.getKey().name())
+		            .append("'");
+
+		    categoryValues.append(entry.getValue());
+		}
+
+		html = html.replace(
+		        "{{failureCategoryLabels}}",
+		        categoryLabels.toString()
+		);
+
+		html = html.replace(
+		        "{{failureCategoryCounts}}",
+		        categoryValues.toString()
+		);
+
 		StringBuilder dates = new StringBuilder();
 		StringBuilder dailyPassed = new StringBuilder();
 		StringBuilder dailyFailed = new StringBuilder();
@@ -392,4 +630,21 @@ public class DashboardGenerator {
 
 		System.out.println("Dashboard generated: " + dashboardPath.toAbsolutePath());
 	}
+	
+	
+
+private String escapeHtml(String value) {
+
+    if (value == null) {
+        return "";
+    }
+
+    return value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;");
+}
+
 }

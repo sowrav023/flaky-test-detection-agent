@@ -275,4 +275,52 @@ public class TestHistoryRepository {
 		return dailyMetrics;
 	}
 
+
+public List<TestExecution> getFailedExecutions() {
+
+    List<TestExecution> failures = new ArrayList<>();
+
+    String sql = """
+            SELECT
+                test_name,
+                browser,
+                status,
+                duration_ms,
+                exception_class,
+                error_message,
+                screenshot_path,
+                execution_time
+            FROM test_executions
+            WHERE status = 'FAIL'
+            ORDER BY id DESC
+            """;
+
+    try (Connection connection = DriverManager.getConnection(dbUrl);
+            PreparedStatement statement = connection.prepareStatement(sql);
+            ResultSet result = statement.executeQuery()) {
+
+        while (result.next()) {
+
+        	TestExecution execution = new TestExecution(
+        	        result.getString("test_name"),
+        	        result.getString("browser"),
+        	        result.getString("status"),
+        	        result.getLong("duration_ms"),
+        	        result.getString("exception_class"),
+        	        result.getString("error_message"),
+        	        result.getString("screenshot_path"),
+        	        result.getString("execution_time")
+        	);
+
+            failures.add(execution);
+        }
+
+    } catch (Exception e) {
+        throw new RuntimeException(
+                "Unable to retrieve failed test executions", e);
+    }
+
+    return failures;
+}
+
 }

@@ -4,6 +4,9 @@ target/
 # Java compiled files
 *.class
 
+# Eclipse workspace metadata
+.metadata/
+
 # Logs and crash reports
 *.log
 hs_err_pid*

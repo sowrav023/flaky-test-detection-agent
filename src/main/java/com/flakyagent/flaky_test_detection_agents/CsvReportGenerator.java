@@ -1,3 +1,4 @@
+
 package com.flakyagent.flaky_test_detection_agents;
 
 import java.io.IOException;
@@ -20,7 +21,7 @@ public class CsvReportGenerator {
 
         StringBuilder csv = new StringBuilder();
 
-        // Overall test metrics
+        // 1. Overall test metrics
         csv.append("TEST HEALTH SUMMARY\n");
         csv.append("Metric,Value\n");
 
@@ -47,14 +48,14 @@ public class CsvReportGenerator {
         csv.append("Flaky Tests,")
                 .append(metrics.getFlakyTests()).append("\n\n");
 
-        // Browser-wise metrics
+        // 2. Browser-wise metrics
         csv.append("BROWSER-WISE HEALTH STATISTICS\n");
 
         csv.append("Browser,Total,Passed,Failed,Skipped,Pass Rate\n");
 
         for (BrowserHealthMetrics browser : browserMetrics) {
 
-            csv.append(browser.getBrowser()).append(",");
+            csv.append(escapeCsv(browser.getBrowser())).append(",");
 
             csv.append(browser.getTotalExecutions()).append(",");
             csv.append(browser.getPassed()).append(",");
@@ -67,11 +68,56 @@ public class CsvReportGenerator {
             csv.append("\n");
         }
 
+        // 3. Failure analysis
+        csv.append("\nFAILURE ANALYSIS REPORT\n");
+
+        csv.append(
+                "Test Name,Browser,Exception Class,Error Message,"
+                + "Failure Category,Explanation,Recommendation,"
+                + "Execution Time,Screenshot Path\n"
+        );
+
+        FailureAnalysisService analysisService =
+                new FailureAnalysisService();
+
+        List<FailureAnalysisResult> failures =
+                analysisService.analyzeFailures();
+
+        for (FailureAnalysisResult failure : failures) {
+
+            csv.append(escapeCsv(failure.testName())).append(",");
+            csv.append(escapeCsv(failure.browser())).append(",");
+            csv.append(escapeCsv(failure.exceptionClass())).append(",");
+            csv.append(escapeCsv(failure.errorMessage())).append(",");
+            csv.append(escapeCsv(
+                    failure.category() == null
+                            ? null
+                            : failure.category().name()
+            )).append(",");
+            csv.append(escapeCsv(failure.explanation())).append(",");
+            csv.append(escapeCsv(failure.recommendation())).append(",");
+            csv.append(escapeCsv(failure.executionTime())).append(",");
+            csv.append(escapeCsv(failure.screenshotPath()));
+
+            csv.append("\n");
+        }
+
         Files.writeString(reportPath, csv.toString());
 
         System.out.println(
                 "CSV report generated: "
                 + reportPath.toAbsolutePath());
+
+        System.out.println(
+                "Failure analyses included: " + failures.size());
     }
 
+    private String escapeCsv(String value) {
+
+        if (value == null) {
+            return "";
+        }
+
+        return "\"" + value.replace("\"", "\"\"") + "\"";
+    }
 }
