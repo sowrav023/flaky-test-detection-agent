@@ -40,11 +40,30 @@ jobs:
       - name: Run Automated Tests
         run: mvn --batch-mode test
 
+
+      - name: Generate HTML Dashboard
+        run: |
+          mvn --batch-mode exec:java \
+            -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.DashboardLauncher
+
+      - name: Generate CSV Report
+        run: |
+          mvn --batch-mode exec:java \
+            -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.CsvReportLauncher
+
+      - name: Generate PDF Report
+        run: |
+          mvn --batch-mode exec:java \
+            -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.PdfReportLauncher
+
+
+      
       - name: Prepare Test Reports
         if: always()
         run: |
           mkdir -p ci-artifacts/testng-reports
           mkdir -p ci-artifacts/database
+          mkdir -p ci-artifacts/generated-reports
 
           if [ -d target/surefire-reports ]; then
             cp -R target/surefire-reports/. ci-artifacts/testng-reports/
@@ -54,11 +73,14 @@ jobs:
             cp reports/test-history.db ci-artifacts/database/
           fi
 
-      - name: Upload Test Execution Reports
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: flaky-agent-test-reports
-          path: ci-artifacts/
-          if-no-files-found: warn
-          retention-days: 14
+          if [ -f reports/test-health-dashboard.html ]; then
+            cp reports/test-health-dashboard.html ci-artifacts/generated-reports/
+          fi
+
+          if [ -f reports/test-health-report.csv ]; then
+            cp reports/test-health-report.csv ci-artifacts/generated-reports/
+          fi
+
+          if [ -f reports/test-health-report.pdf ]; then
+            cp reports/test-health-report.pdf ci-artifacts/generated-reports/
+          fi
