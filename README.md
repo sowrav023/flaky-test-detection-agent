@@ -150,13 +150,14 @@ flaky-test-detection-agents/
 Clone the repository:
 
 ```bash
-git clone https://github.com/sowrav023/flaky-test-detection-agents.git
+git clone https://github.com/sowrav023/flaky-test-detection-agent.git
+
 ```
 
 Navigate to the project directory:
 
 ```bash
-cd flaky-test-detection-agents
+cd flaky-test-detection-agent
 ```
 
 Compile the project:
@@ -267,6 +268,26 @@ flowchart TD
     K --> P["CSV Report Generator"]
     K --> Q["PDF Report Generator"]
 ```
+
+## Dashboard
+
+### Test Health Dashboard
+
+![Test Health Dashboard](docs/images/dashboard-overview.png)
+
+### Daily Execution Trend
+
+![Daily Execution Trend](docs/images/execution-trend.png)
+
+### Daily Pass Rate Trend
+
+![Daily Pass Rate Trend](docs/images/pass-rate.png)
+
+### Generated Reports
+
+![Generated Reports](docs/images/generated-report.png)
+
+
 
 ## Future Enhancements
 
