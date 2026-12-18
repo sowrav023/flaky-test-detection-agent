@@ -8,6 +8,10 @@ on:
   pull_request:
     branches: ["main"]
 
+  schedule:
+    - cron: '5 0 * * *'
+      timezone: 'Asia/Kolkata'
+
   workflow_dispatch:
 
 permissions:
@@ -29,36 +33,42 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      # Restore previous SQLite history
+      - name: Restore Test History Database
+        uses: actions/cache/restore@v5
+        with:
+          path: reports/test-history.db
+          key: flaky-agent-db-${{ runner.os }}-main-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            flaky-agent-db-${{ runner.os }}-main-
+
       - name: Verify Java and Maven
         run: |
           java -version
           mvn -version
 
       - name: Compile Project
+        id: compile
         run: mvn --batch-mode clean compile
 
       - name: Run Automated Tests
+        id: tests
         run: mvn --batch-mode test
 
-
       - name: Generate HTML Dashboard
-        run: |
-          mvn --batch-mode exec:java \
-            -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.DashboardLauncher
+        if: always() && steps.compile.outcome == 'success'
+        run: mvn --batch-mode exec:java -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.DashboardLauncher
 
       - name: Generate CSV Report
-        run: |
-          mvn --batch-mode exec:java \
-            -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.CsvReportLauncher
+        if: always() && steps.compile.outcome == 'success'
+        run: mvn --batch-mode exec:java -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.CsvReportLauncher
 
       - name: Generate PDF Report
-        run: |
-          mvn --batch-mode exec:java \
-            -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.PdfReportLauncher
+        if: always() && steps.compile.outcome == 'success'
+        run: mvn --batch-mode exec:java -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.PdfReportLauncher
 
-
-      
       - name: Prepare Test Reports
+        id: prepare
         if: always()
         run: |
           mkdir -p ci-artifacts/testng-reports
@@ -71,6 +81,9 @@ jobs:
 
           if [ -f reports/test-history.db ]; then
             cp reports/test-history.db ci-artifacts/database/
+            echo "database_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "database_exists=false" >> "$GITHUB_OUTPUT"
           fi
 
           if [ -f reports/test-health-dashboard.html ]; then
@@ -84,3 +97,20 @@ jobs:
           if [ -f reports/test-health-report.pdf ]; then
             cp reports/test-health-report.pdf ci-artifacts/generated-reports/
           fi
+
+      # Save updated database for future runs
+      - name: Save Updated Test History
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.prepare.outputs.database_exists == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: reports/test-history.db
+          key: flaky-agent-db-${{ runner.os }}-main-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload Test Execution Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flaky-agent-test-reports
+          path: ci-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
