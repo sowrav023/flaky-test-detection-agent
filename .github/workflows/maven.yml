@@ -67,6 +67,9 @@ jobs:
         if: always() && steps.compile.outcome == 'success'
         run: mvn --batch-mode exec:java -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.PdfReportLauncher
 
+            - name: Generate CI Failure Summary
+        if: always() && steps.compile.outcome == 'success'
+        run: mvn --batch-mode exec:java -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.CiFailureSummaryLauncher
       - name: Prepare Test Reports
         id: prepare
         if: always()
@@ -97,7 +100,10 @@ jobs:
           if [ -f reports/test-health-report.pdf ]; then
             cp reports/test-health-report.pdf ci-artifacts/generated-reports/
           fi
-
+          
+          if [ -f reports/ci-failure-summary.md ]; then
+            cp reports/ci-failure-summary.md ci-artifacts/generated-reports/
+          fi
       # Save updated database for future runs
       - name: Save Updated Test History
         if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.prepare.outputs.database_exists == 'true'
