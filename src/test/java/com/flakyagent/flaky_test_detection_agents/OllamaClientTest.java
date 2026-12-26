@@ -2,12 +2,22 @@
 package com.flakyagent.flaky_test_detection_agents;
 
 import org.testng.Assert;
+import org.testng.SkipException;
 import org.testng.annotations.Test;
 
 public class OllamaClientTest {
 
     @Test
     public void shouldGenerateAiFailureAnalysis() throws Exception {
+
+        boolean ollamaEnabled = Boolean.parseBoolean(
+                System.getProperty("ollama.integration.enabled", "false"));
+
+        if (!ollamaEnabled) {
+            throw new SkipException(
+                    "Ollama integration test disabled. "
+                    + "Enable with -Dollama.integration.enabled=true");
+        }
 
         OllamaClient client = new OllamaClient();
 
