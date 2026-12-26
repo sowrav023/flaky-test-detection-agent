@@ -389,6 +389,41 @@ public List<TestExecution> getLatestFailedExecutions() {
     }
 
     return failures;
-}
 
+}
+    public int getRecoveredTestCount() {
+
+        String sql = """
+            SELECT COUNT(*)
+            FROM (
+                SELECT
+                    test_name,
+                    browser,
+                    MAX(id) AS latest_id,
+                    MAX(CASE WHEN status = 'FAIL' THEN 1 ELSE 0 END)
+                        AS has_historical_failure
+                FROM test_executions
+                GROUP BY test_name, browser
+            ) history
+            JOIN test_executions latest
+                ON latest.id = history.latest_id
+            WHERE history.has_historical_failure = 1
+              AND latest.status = 'PASS'
+            """;
+
+        try (Connection connection = DriverManager.getConnection(dbUrl);
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet result = statement.executeQuery()) {
+
+            if (result.next()) {
+                return result.getInt(1);
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException(
+                    "Unable to retrieve recovered test count", e);
+        }
+
+        return 0;
+    }
 }
