@@ -67,7 +67,7 @@ jobs:
         if: always() && steps.compile.outcome == 'success'
         run: mvn --batch-mode exec:java -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.PdfReportLauncher
 
-            - name: Generate CI Failure Summary
+      - name: Generate CI Failure Summary
         if: always() && steps.compile.outcome == 'success'
         run: mvn --batch-mode exec:java -Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.CiFailureSummaryLauncher
       - name: Prepare Test Reports
