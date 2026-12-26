@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -22,13 +23,24 @@ public class TestHistoryRepository {
 	private final String dbUrl;
 
 	public TestHistoryRepository() {
-		this("jdbc:sqlite:reports/test-history.db");
+	    this("jdbc:sqlite:reports/test-history.db");
 	}
 
 	public TestHistoryRepository(String dbUrl) {
-		this.dbUrl = dbUrl;
-	}
 
+	    if (dbUrl == null || dbUrl.isBlank()) {
+	        throw new IllegalArgumentException("Database URL cannot be empty");
+	    }
+
+	    this.dbUrl = dbUrl;
+
+	    try {
+	        Class.forName("org.sqlite.JDBC");
+	    } catch (ClassNotFoundException e) {
+	        throw new IllegalStateException(
+	                "SQLite JDBC driver could not be loaded", e);
+	    }
+	}
 	private final FlakinessCalculator calculator = new FlakinessCalculator();
 
 	public List<FlakyTestSummary> getTestSummaries() {
@@ -318,6 +330,62 @@ public List<TestExecution> getFailedExecutions() {
     } catch (Exception e) {
         throw new RuntimeException(
                 "Unable to retrieve failed test executions", e);
+    }
+
+    return failures;
+}
+
+
+public List<TestExecution> getLatestFailedExecutions() {
+
+    List<TestExecution> failures = new ArrayList<>();
+
+    String sql = """
+            SELECT
+                test_name,
+                browser,
+                status,
+                duration_ms,
+                exception_class,
+                error_message,
+                screenshot_path,
+                execution_time
+            FROM (
+                SELECT *,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY test_name, browser
+                        ORDER BY id DESC
+                    ) AS row_num
+                FROM test_executions
+            )
+            WHERE row_num = 1
+              AND status = 'FAIL'
+            ORDER BY id DESC
+            """;
+
+    try (Connection connection = DriverManager.getConnection(dbUrl);
+         PreparedStatement statement = connection.prepareStatement(sql);
+         ResultSet result = statement.executeQuery()) {
+
+        while (result.next()) {
+
+            TestExecution execution = new TestExecution(
+                    result.getString("test_name"),
+                    result.getString("browser"),
+                    result.getString("status"),
+                    result.getLong("duration_ms"),
+                    result.getString("exception_class"),
+                    result.getString("error_message"),
+                    result.getString("screenshot_path"),
+                    result.getString("execution_time")
+            );
+
+            failures.add(execution);
+        }
+
+    } catch (Exception e) {
+        throw new RuntimeException(
+                "Unable to retrieve latest failed test executions", e);
     }
 
     return failures;

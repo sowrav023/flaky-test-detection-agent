@@ -2,14 +2,14 @@
 
 A Java-based test automation analytics platform that analyzes historical Selenium test executions, identifies flaky tests, evaluates failure patterns, calculates test risk scores, and generates actionable recommendations.
 
-The project also provides an interactive test health dashboard with browser-wise statistics, execution trends, and downloadable CSV and PDF reports.
+The platform also provides AI-powered failure analysis using a locally hosted Ollama LLM, alongside an interactive test health dashboard with browser-wise statistics, execution trends, and downloadable CSV and PDF reports.
 
 ## Key Features
 
 ### 1. Automated Test Execution
 - Selenium WebDriver integration.
 - TestNG-based test execution.
-- Multi-browser support through WebDriver configuration.
+- Multi-browser support.
 - Automatic browser driver management using WebDriverManager.
 - Test execution result tracking.
 
@@ -40,7 +40,27 @@ The project also provides an interactive test health dashboard with browser-wise
 - Risk-level and trend-based recommendations.
 - Insufficient execution history guidance.
 
-### 6. Test Health Dashboard
+### 6. Failure Analysis
+- Automatic failure classification.
+- Locator failure detection.
+- Timeout failure detection.
+- Network failure detection.
+- Assertion failure detection.
+- Browser and application failure detection.
+- Root-cause explanations and recommended fixes.
+
+### 7. AI-Powered Failure Analysis
+- Local LLM integration using Ollama.
+- Qwen 2.5 Coder 1.5B model.
+- AI-generated likely root causes.
+- Possible cause analysis.
+- Recommended fixes.
+- Suggested code corrections.
+- AI confidence assessment.
+- Historical failure investigation.
+- Latest unresolved failure analysis.
+
+### 8. Test Health Dashboard
 - Total execution count.
 - Passed, failed and skipped test counts.
 - Overall pass and failure rates.
@@ -48,8 +68,11 @@ The project also provides an interactive test health dashboard with browser-wise
 - Browser-wise health statistics.
 - Daily execution trend charts.
 - Daily pass-rate trend chart.
+- Historical failure analysis.
+- Latest unresolved failures.
+- Interactive AI analysis panel.
 
-### 7. Report Generation
+### 9. Report Generation
 - CSV test health report.
 - PDF test health report.
 - Interactive HTML dashboard.
@@ -69,6 +92,9 @@ The project also provides an interactive test health dashboard with browser-wise
 | SQLite JDBC | 3.54.1.0 |
 | Apache PDFBox | 3.0.5 |
 | Chart.js | Dashboard visualizations |
+| Ollama | Local LLM runtime |
+| Qwen 2.5 Coder | 1.5B local AI model |
+| Java HttpClient | AI HTTP communication |
 | SQLite | Test history database |
 
 ## Project Architecture
@@ -93,10 +119,22 @@ Flaky Test Detection Agent
 │   └── FlakyTestSummary
 │
 ├── Failure Analysis Layer
-│   ├── FailurePattern
+│   ├── FailureClassifier
+│   ├── FailureAnalysisResult
+│   ├── FailureAnalysisService
 │   ├── FailurePatternAnalyzer
 │   ├── RiskScoreCalculator
 │   └── RiskTrendAnalyzer
+│
+├── AI Analysis Layer
+│   ├── OllamaClient
+│   ├── AiFailureAnalysisResult
+│   ├── AiFailureAnalysisService
+│   └── HistoricalAiFailureAnalysisService
+│
+├── API Layer
+│   ├── AiAnalysisHttpServer
+│   └── AiAnalysisServerLauncher
 │
 ├── Recommendation Layer
 │   └── TestRecommendationEngine
@@ -117,7 +155,7 @@ Flaky Test Detection Agent
 ## Project Structure
 
 ```text
-flaky-test-detection-agents/
+flaky-test-detection-agent/
 │
 ├── reports/
 │   ├── test-health-dashboard.html
@@ -143,6 +181,7 @@ flaky-test-detection-agents/
 - Apache Maven.
 - Google Chrome, Firefox, Edge or another supported browser.
 - Git.
+- Ollama for local AI analysis.
 - Internet connection for Maven dependencies and Chart.js CDN.
 
 ## Installation
@@ -151,7 +190,6 @@ Clone the repository:
 
 ```bash
 git clone https://github.com/sowrav023/flaky-test-detection-agent.git
-
 ```
 
 Navigate to the project directory:
@@ -174,35 +212,120 @@ mvn clean test
 
 ## Running the Application
 
-### Generate Flaky Test Analysis
+### 1. Generate Flaky Test Analysis
 
 Run the `FlakyTestDetector` main class using your IDE or the appropriate Maven execution command.
 
-### Generate the HTML Dashboard
+### 2. Generate the HTML Dashboard
 
 ```powershell
-mvn exec:java '-Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.DashboardLauncher'
+mvn exec:java "-Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.DashboardLauncher"
 ```
 
 Open the generated dashboard:
 
 ```powershell
-Start-Process .\reports\test-health-dashboard.html
+Start-Process ".\reports\test-health-dashboard.html"
 ```
 
-### Generate CSV Report
+### 3. Generate CSV Report
 
 ```powershell
-mvn exec:java '-Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.CsvReportLauncher'
+mvn exec:java "-Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.CsvReportLauncher"
 ```
 
-### Generate PDF Report
+### 4. Generate PDF Report
 
 ```powershell
-mvn exec:java '-Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.PdfReportLauncher'
+mvn exec:java "-Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.PdfReportLauncher"
 ```
 
 Generated reports are stored in the `reports/` directory.
+
+## AI-Powered Failure Analysis
+
+The project uses Ollama to run a local language model for AI-powered failure investigation.
+
+This approach avoids depending on a paid cloud LLM API for each analysis request.
+
+### 1. Install Ollama
+
+Download and install Ollama:
+
+https://ollama.com/
+
+### 2. Download the AI Model
+
+```powershell
+ollama pull qwen2.5-coder:1.5b
+```
+
+### 3. Start Ollama
+
+```powershell
+ollama serve
+```
+
+If Ollama is already running as a background service, a separate `ollama serve` command may not be necessary.
+
+### 4. Verify the Model
+
+```powershell
+ollama run qwen2.5-coder:1.5b
+```
+
+### 5. Start the AI Analysis HTTP Server
+
+Open a separate terminal in the project directory:
+
+```powershell
+mvn exec:java "-Dexec.mainClass=com.flakyagent.flaky_test_detection_agents.AiAnalysisServerLauncher"
+```
+
+The server runs locally at:
+
+```text
+http://127.0.0.1:8080
+```
+
+Keep the server running while using the dashboard's AI analysis features.
+
+### 6. Available API Endpoints
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/health` | GET | Check server health |
+| `/api/analyze` | POST | Analyze historical failures |
+| `/api/analyze/latest` | POST | Analyze latest unresolved failures |
+
+Example request:
+
+```json
+{
+  "index": 0
+}
+```
+
+The index identifies a failure in the corresponding failure list.
+
+**Important:** The AI HTTP server is intended for local development and is bound to `127.0.0.1`. Do not expose it publicly without appropriate authentication and security controls.
+
+### 7. Dashboard AI Features
+
+The dashboard provides two separate failure investigation workflows:
+
+- **Historical Failure Analysis:** Investigates failures from previous test executions, including failures that subsequently recovered.
+- **Latest Unresolved Failure Analysis:** Investigates only tests whose latest execution is FAIL.
+
+AI-generated results include:
+
+- Likely root cause.
+- Possible causes.
+- Recommended fix.
+- Suggested code.
+- Confidence assessment.
+
+The dashboard also provides a copy-code feature for suggested corrections.
 
 ## Database
 
@@ -216,16 +339,18 @@ reports/test-history.db
 
 The execution history includes:
 
-- Test name
-- Browser
-- Execution status
-- Execution duration
-- Exception information
-- Error message
-- Screenshot path
-- Execution timestamp
+- Test name.
+- Browser.
+- Execution status.
+- Execution duration.
+- Exception information.
+- Error message.
+- Screenshot path.
+- Execution timestamp.
 
-Historical execution data is used for flaky test identification, risk analysis and dashboard reporting.
+Historical execution data is used for flaky test identification, risk analysis, failure classification and dashboard reporting.
+
+The latest unresolved failure analysis uses the most recent execution for each test/browser combination to avoid treating recovered historical failures as current failures.
 
 ## Testing
 
@@ -238,12 +363,18 @@ The project includes unit and integration tests for:
 - Recommendation engine.
 - Flaky detection integration.
 - Historical execution analysis.
+- Failure classification.
+- Latest unresolved failure detection.
+- AI response parsing.
+- Ollama integration.
+- Historical AI failure analysis.
 
-Run the test suite:
+Run the complete test suite:
 
-```bash
+```powershell
 mvn clean test
 ```
+
 ## Architecture
 
 ```mermaid
@@ -259,17 +390,26 @@ flowchart TD
     H --> I["Risk Trend Analyzer"]
     I --> J["Test Recommendation Engine"]
 
-    E --> K["Test Health Metrics"]
-    K --> L["Dashboard Generator"]
-    J --> M["Flaky Test Detector"]
+    E --> K["Failure Analysis Service"]
+    K --> L["Failure Classifier"]
 
-    L --> N["HTML Dashboard"]
-    L --> O["Execution Trend Charts"]
-    K --> P["CSV Report Generator"]
-    K --> Q["PDF Report Generator"]
+    K --> M["Historical AI Analysis"]
+    K --> N["Latest Unresolved Failures"]
+
+    M --> O["Ollama Client"]
+    N --> O
+    O --> P["Qwen 2.5 Coder"]
+
+    P --> Q["AI Analysis HTTP API"]
+    Q --> R["Interactive HTML Dashboard"]
+
+    E --> S["Test Health Metrics"]
+    S --> R
+    S --> T["CSV Report Generator"]
+    S --> U["PDF Report Generator"]
 ```
 
-## Dashboard
+## Dashboard Screenshots
 
 ### Test Health Dashboard
 
@@ -287,24 +427,25 @@ flowchart TD
 
 ![Generated Reports](docs/images/generated-report.png)
 
-
-
 ## Future Enhancements
 
-- AI-powered failure analysis.
 - Predictive flaky test identification.
-- Integration with CI/CD pipelines.
-- Jenkins and GitHub Actions integration.
+- Integration with additional CI/CD platforms.
+- Jenkins integration.
 - Slack or Microsoft Teams notifications.
 - Advanced interactive analytics.
 - Test execution history comparisons.
 - Automated test quarantine recommendations.
+- AI-driven test maintenance prioritization.
+- More advanced root-cause analysis using execution logs and screenshots.
 
 ## Project Goal
 
 The goal of this project is to improve software testing reliability by transforming historical automated test execution data into meaningful quality insights.
 
-Rather than simply reporting whether tests pass or fail, the agent analyzes test behavior, identifies instability patterns, evaluates risk and provides recommendations to help QA teams improve automation reliability.
+Rather than simply reporting whether tests pass or fail, the agent analyzes test behavior, identifies instability patterns, evaluates risk, classifies failures and provides recommendations to help QA teams improve automation reliability.
+
+By combining traditional rule-based test analytics with locally hosted AI failure analysis, the project demonstrates how intelligent automation can improve test maintenance and debugging workflows.
 
 ## Author
 

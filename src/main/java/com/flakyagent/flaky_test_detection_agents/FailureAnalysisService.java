@@ -57,4 +57,36 @@ public class FailureAnalysisService {
 
         return results;
     }
+
+public List<FailureAnalysisResult> analyzeLatestFailures() {
+
+    List<TestExecution> failures =
+            repository.getLatestFailedExecutions();
+
+    List<FailureAnalysisResult> results = new ArrayList<>();
+
+    for (TestExecution execution : failures) {
+
+        FailureClassifier.Classification classification =
+                classifier.classify(execution);
+
+        FailureAnalysisResult result =
+                new FailureAnalysisResult(
+                        execution.getTestName(),
+                        execution.getBrowser(),
+                        execution.getExceptionClass(),
+                        execution.getErrorMessage(),
+                        execution.getExecutionTime(),
+                        execution.getScreenshotPath(),
+                        classification.category(),
+                        classification.explanation(),
+                        classification.recommendation()
+                );
+
+        results.add(result);
+    }
+
+    return results;
+}
+
 }

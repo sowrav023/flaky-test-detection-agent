@@ -49,6 +49,9 @@ public class DashboardGenerator {
 
 		var failureResults =
 		        failureAnalysisService.analyzeFailures();
+
+		var latestFailureResults =
+		        failureAnalysisService.analyzeLatestFailures();
 		
 		Files.createDirectories(dashboardPath.getParent());
 
@@ -252,9 +255,91 @@ public class DashboardGenerator {
 				    <p>Daily pass rate excluding skipped executions.</p>
 				    <canvas id="passRateChart"></canvas>
 				</div>
+				<!-- Latest Unresolved Failures Section -->
+<div class="section">
+
+    <h2>Latest Unresolved Failures</h2>
+
+    <p>
+        Tests whose most recent execution resulted in failure.
+    </p>
+
+    <div class="card">
+        <h3>Currently Unresolved Failures</h3>
+        <div class="value red">{{latestUnresolvedCount}}</div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Test Name</th>
+                    <th>Browser</th>
+                    <th>Exception</th>
+                    <th>Category</th>
+                    <th>Explanation</th>
+                    <th>Recommendation</th>
+                    <th>AI Analysis</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {{latestFailureRows}}
+            </tbody>
+        </table>
+    </div>
+
+</div>
 				
-				
-				
+<!-- AI Analysis Result Panel -->
+<div class="section" id="aiAnalysisPanel" style="display:none;">
+
+    <h2>AI Failure Analysis</h2>
+
+    <p><strong>Test:</strong> <span id="aiTestName"></span></p>
+    <p><strong>Browser:</strong> <span id="aiBrowser"></span></p>
+    <p><strong>Category:</strong> <span id="aiCategory"></span></p>
+
+    <h3>Likely Root Cause</h3>
+    <p id="aiRootCause"></p>
+
+    <h3>Possible Causes</h3>
+    <p id="aiPossibleCauses"></p>
+
+    <h3>Recommended Fix</h3>
+    <p id="aiRecommendedFix"></p>
+
+
+<h3>Suggested Code</h3>
+
+<button id="copyAiCodeButton"
+        onclick="copyAiCode()"
+        style="background:#2563eb;color:white;padding:10px 16px;
+               border:0;border-radius:6px;cursor:pointer;">
+    Copy Code
+</button>
+
+<div id="aiSuggestedCode"
+     style="background:#0f172a;color:#e2e8f0;padding:15px;
+            border-radius:8px;overflow-x:auto;margin-top:10px;"></div>
+
+<p id="copyCodeStatus"></p>
+
+
+
+<h3>AI Confidence Assessment</h3>
+
+<span id="aiConfidence"
+      style="display:inline-block;padding:8px 16px;
+             border-radius:20px;background:#e2e8f0;
+             color:#1e293b;font-weight:bold;">
+    Not analyzed
+</span>
+
+
+</div>
+
+
 <!-- Failure Analysis Section -->
 <div class="section">
 
@@ -295,6 +380,7 @@ public class DashboardGenerator {
                     <th>Category</th>
                     <th>Explanation</th>
                     <th>Recommendation</th>
+                    <th>AI Analysis</th>
                 </tr>
             </thead>
 
@@ -429,6 +515,272 @@ if (failureCategoryCounts.length === 0) {
         }
     });
 }
+
+
+
+function renderAiMarkdown(text) {
+
+    if (!text) return "";
+
+    function escapeHtml(value) {
+        return value
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    const parts = text.split(/```(?:java)?\\s*([\\s\\S]*?)```/g);
+
+    return parts.map((part, index) => {
+
+        if (index % 2 === 1) {
+            return "<pre class='ai-code'><code>" +
+                escapeHtml(part.trim()) +
+                "</code></pre>";
+        }
+
+        let html = escapeHtml(part);
+
+        html = html.replace(
+            /\\*\\*(.*?)\\*\\*/g,
+            "<strong>$1</strong>"
+        );
+
+        html = html.replace(
+            /`([^`]+)`/g,
+            "<code>$1</code>"
+        );
+
+        html = html.replace(
+            /^(\\d+)\\.\\s+(.*)$/gm,
+            "<li>$2</li>"
+        );
+
+        html = html.replace(
+            /(?:<li>.*<\\/li>\\s*)+/gs,
+            match => "<ol>" + match + "</ol>"
+        );
+
+        return html.replace(/\\n/g, "<br>");
+
+    }).join("");
+}
+
+
+async function analyzeWithAI(index) {
+    const panel = document.getElementById("aiAnalysisPanel");
+
+    panel.style.display = "block";
+    panel.scrollIntoView({ behavior: "smooth" });
+
+    const rootCause = document.getElementById("aiRootCause");
+    const possibleCauses = document.getElementById("aiPossibleCauses");
+    const recommendedFix = document.getElementById("aiRecommendedFix");
+    const suggestedCode = document.getElementById("aiSuggestedCode");
+    const confidenceElement = document.getElementById("aiConfidence");
+
+    rootCause.textContent = "Analyzing failure...";
+    possibleCauses.textContent = "Please wait...";
+    recommendedFix.textContent = "Please wait...";
+    suggestedCode.textContent = "Generating suggested code...";
+    confidenceElement.textContent = "Analyzing...";
+
+    document.getElementById("copyCodeStatus").textContent = "";
+
+    try {
+        const response = await fetch(
+            "http://127.0.0.1:8080/api/analyze",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ index: index })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "AI analysis failed");
+        }
+
+        // Basic failure information
+        document.getElementById("aiTestName").textContent =
+            result.testName || "N/A";
+
+        document.getElementById("aiBrowser").textContent =
+            result.browser || "N/A";
+
+        document.getElementById("aiCategory").textContent =
+            result.failureCategory || "N/A";
+
+        // Render AI-generated Markdown
+        rootCause.innerHTML =
+            renderAiMarkdown(result.likelyRootCause || "Not available");
+
+        possibleCauses.innerHTML =
+            renderAiMarkdown(result.possibleCauses || "Not available");
+
+        recommendedFix.innerHTML =
+            renderAiMarkdown(result.recommendedFix || "Not available");
+
+        suggestedCode.innerHTML =
+            renderAiMarkdown(result.suggestedCode || "Not available");
+
+        // Confidence badge
+        const confidence = (result.confidence || "UNKNOWN").toUpperCase();
+
+        confidenceElement.textContent = confidence;
+
+        if (confidence.includes("HIGH")) {
+            confidenceElement.style.background = "#dcfce7";
+            confidenceElement.style.color = "#166534";
+        } else if (confidence.includes("MEDIUM")) {
+            confidenceElement.style.background = "#fef3c7";
+            confidenceElement.style.color = "#92400e";
+        } else {
+            confidenceElement.style.background = "#fee2e2";
+            confidenceElement.style.color = "#991b1b";
+        }
+
+    } catch (error) {
+        console.error("AI Analysis Error:", error);
+
+        rootCause.textContent = "Error: " + error.message;
+        possibleCauses.textContent = "Analysis unavailable.";
+        recommendedFix.textContent = "Please check the AI server.";
+        suggestedCode.textContent = "No code available.";
+        confidenceElement.textContent = "ERROR";
+
+        confidenceElement.style.background = "#fee2e2";
+        confidenceElement.style.color = "#991b1b";
+    }
+}
+
+
+async function analyzeLatestWithAI(index) {
+
+    const panel = document.getElementById("aiAnalysisPanel");
+
+    panel.style.display = "block";
+    panel.scrollIntoView({ behavior: "smooth" });
+
+    const rootCause = document.getElementById("aiRootCause");
+    const possibleCauses = document.getElementById("aiPossibleCauses");
+    const recommendedFix = document.getElementById("aiRecommendedFix");
+    const suggestedCode = document.getElementById("aiSuggestedCode");
+    const confidenceElement = document.getElementById("aiConfidence");
+
+    rootCause.textContent = "Analyzing latest unresolved failure...";
+    possibleCauses.textContent = "Please wait...";
+    recommendedFix.textContent = "Please wait...";
+    suggestedCode.textContent = "Generating suggested code...";
+    confidenceElement.textContent = "Analyzing...";
+
+    document.getElementById("copyCodeStatus").textContent = "";
+
+    try {
+
+        const response = await fetch(
+            "http://127.0.0.1:8080/api/analyze/latest",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ index: index })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "AI analysis failed");
+        }
+
+        document.getElementById("aiTestName").textContent =
+            result.testName || "N/A";
+
+        document.getElementById("aiBrowser").textContent =
+            result.browser || "N/A";
+
+        document.getElementById("aiCategory").textContent =
+            result.failureCategory || "N/A";
+
+        rootCause.innerHTML =
+            renderAiMarkdown(result.likelyRootCause || "Not available");
+
+        possibleCauses.innerHTML =
+            renderAiMarkdown(result.possibleCauses || "Not available");
+
+        recommendedFix.innerHTML =
+            renderAiMarkdown(result.recommendedFix || "Not available");
+
+        suggestedCode.innerHTML =
+            renderAiMarkdown(result.suggestedCode || "Not available");
+
+        const confidence = (result.confidence || "UNKNOWN").toUpperCase();
+
+        confidenceElement.textContent = confidence;
+
+        if (confidence.includes("HIGH")) {
+            confidenceElement.style.background = "#dcfce7";
+            confidenceElement.style.color = "#166534";
+        } else if (confidence.includes("MEDIUM")) {
+            confidenceElement.style.background = "#fef3c7";
+            confidenceElement.style.color = "#92400e";
+        } else {
+            confidenceElement.style.background = "#fee2e2";
+            confidenceElement.style.color = "#991b1b";
+        }
+
+    } catch (error) {
+
+        console.error("Latest AI Analysis Error:", error);
+
+        rootCause.textContent = "Error: " + error.message;
+        possibleCauses.textContent = "Analysis unavailable.";
+        recommendedFix.textContent = "Please check the AI server.";
+        suggestedCode.textContent = "No code available.";
+
+        confidenceElement.textContent = "ERROR";
+        confidenceElement.style.background = "#fee2e2";
+        confidenceElement.style.color = "#991b1b";
+    }
+}
+async function copyAiCode() {
+
+    const codeElement = document.querySelector(
+        "#aiSuggestedCode pre code"
+    );
+
+    const code = codeElement
+        ? codeElement.textContent
+        : document.getElementById("aiSuggestedCode").innerText;
+
+    if (!code.trim()) {
+        document.getElementById("copyCodeStatus").textContent =
+            "No suggested code available.";
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(code);
+
+        document.getElementById("copyCodeStatus").textContent =
+            "Code copied successfully!";
+
+    } catch (error) {
+
+        document.getElementById("copyCodeStatus").textContent =
+            "Clipboard access unavailable. Select and copy the code manually.";
+    }
+}
+
+
 				</script>
 
 				<!-- Generated Reports Section -->
@@ -507,6 +859,8 @@ if (failureCategoryCounts.length === 0) {
 		// Generate failure analysis table rows
 		StringBuilder failureRows = new StringBuilder();
 
+		int failureRowsIndex = 0;
+
 		for (FailureAnalysisResult failure : failureResults) {
 
 		    failureRows.append("<tr>");
@@ -539,13 +893,20 @@ if (failureCategoryCounts.length === 0) {
 		            .append(escapeHtml(failure.recommendation()))
 		            .append("</td>");
 
+		    failureRows.append("<td>")
+	        .append("<button class='ai-button' onclick='analyzeWithAI(")
+	        .append(failureRowsIndex)
+	        .append(")'>Analyze with AI</button>")
+	        .append("</td>");
+
 		    failureRows.append("</tr>");
+		    failureRowsIndex++;
 		}
 
 		if (failureResults.isEmpty()) {
 		    failureRows.append("""
 		            <tr>
-		                <td colspan="7">
+		                <td colspan="8">
 		                    No historical failures found.
 		                </td>
 		            </tr>
@@ -553,6 +914,71 @@ if (failureCategoryCounts.length === 0) {
 		}
 
 		html = html.replace("{{failureRows}}", failureRows.toString());
+
+		// Generate latest unresolved failure rows
+		StringBuilder latestFailureRows = new StringBuilder();
+
+		int latestFailureIndex = 0;
+
+		for (FailureAnalysisResult failure : latestFailureResults) {
+
+		    latestFailureRows.append("<tr>");
+
+		    latestFailureRows.append("<td>")
+		            .append(escapeHtml(failure.testName()))
+		            .append("</td>");
+
+		    latestFailureRows.append("<td>")
+		            .append(escapeHtml(failure.browser()))
+		            .append("</td>");
+
+		    latestFailureRows.append("<td>")
+		            .append(escapeHtml(failure.exceptionClass()))
+		            .append("</td>");
+
+		    latestFailureRows.append("<td>")
+		            .append(escapeHtml(failure.category().name()))
+		            .append("</td>");
+
+		    latestFailureRows.append("<td>")
+		            .append(escapeHtml(failure.explanation()))
+		            .append("</td>");
+
+		    latestFailureRows.append("<td>")
+		            .append(escapeHtml(failure.recommendation()))
+		            .append("</td>");
+
+		    latestFailureRows.append("<td>")
+		            .append("<button class='ai-button' onclick='analyzeLatestWithAI(")
+		            .append(latestFailureIndex)
+		            .append(")'>Analyze with AI</button>")
+		            .append("</td>");
+
+		    latestFailureRows.append("</tr>");
+
+		    latestFailureIndex++;
+		}
+
+		if (latestFailureResults.isEmpty()) {
+
+		    latestFailureRows.append("""
+		        <tr>
+		            <td colspan="7" style="text-align:center;color:#16a34a;">
+		                No unresolved failures. All tests are currently recovered!
+		            </td>
+		        </tr>
+		        """);
+		}
+
+		html = html.replace(
+		        "{{latestFailureRows}}",
+		        latestFailureRows.toString()
+		);
+
+		html = html.replace(
+		        "{{latestUnresolvedCount}}",
+		        String.valueOf(latestFailureResults.size())
+		);
 
 		html = html.replace(
 		        "{{analyzedFailures}}",
